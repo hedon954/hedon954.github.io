@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Coding Agent 一条龙搭建 CloudflareR2 图床提示词参考</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>body{margin:0;font:16px/1.75 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif}main{max-width:720px;margin:0 auto;padding:32px 20px 64px}img{max-width:100%;height:auto}pre,code{font-family:"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Noto Sans Mono CJK SC", monospace}pre{margin:28px 0;padding:18px 22px;border-radius:8px;overflow-x:auto;font-size:12px;line-height:1.7;color:#e6e6e2}pre code{display:block;background:none;padding:0;font-size:14px;line-height:1.6}:not(pre)>code{font:400 14px/1 "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, "Noto Sans Mono CJK SC", monospace;padding:3px 6px;border-radius:5px}:is(h1,h2,h3,h4,h5,h6) code{font-size:inherit;font-weight:inherit;padding:.08em .28em;border-radius:.24em}.table-wrap{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid;padding:6px 10px}a{color:inherit}.katex-html{display:none}/* Closing punctuation after an inline formula cannot use CSS line-break
+   classes: the formula is an atomic inline-block. Keep the two together
+   without making the whole paragraph nowrap. Ordinary prose clusters stay
+   normal inline spans so highlights/emphasis wrap naturally across lines. */
+.g-keep-punct {
+  display: inline;
+  white-space: nowrap;
+}
+
+:is(.g-inline-math, .g-keep-punct:has(> .katex)) {
+  display: inline-flex;
+  align-items: baseline;
+  max-width: 100%;
+  vertical-align: baseline;
+  /* Contain an unbreakable formula locally, not by clipping the page. Padding
+     keeps accents and descenders clear of the horizontal scroll viewport. */
+  padding-block: .15em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overflow-wrap: normal;
+}
+.g-inline-math > .katex { min-width: 0; }
+.g-keep-punct > .katex { flex: none; }
+
+
+body{background:#faf9f5;color:#1b1a18}pre{background:#f0eee6}pre code{color:#1b1a18}:not(pre)>code{background:rgb(27 26 24 / 5.5%);color:#1b1a18}th,td{border-color:#e6e3dc}.hljs-keyword,.hljs-selector-tag,.hljs-literal{color:#ff7690}.hljs-string,.hljs-title,.hljs-section{color:#b7d985}.hljs-number,.hljs-type{color:#e9b96e}.hljs-comment,.hljs-quote{color:#8b929c;font-style:italic}.hljs-built_in,.hljs-builtin-name,.hljs-attribute,.hljs-selector-attr{color:#7cc7d9}.hljs-function,.hljs-title.function_,.hljs-property{color:#a9c7ff}.hljs-variable,.hljs-template-variable,.hljs-params{color:#e6e6e2}.hljs-meta,.hljs-symbol,.hljs-bullet{color:#c7a0e8}.hljs-operator,.hljs-punctuation{color:#b7bdc5}.hljs-comment{color:#7f8790}.hljs-keyword,.hljs-built_in,.hljs-type,.hljs-meta .hljs-keyword{color:#30302e;font-weight:600}.hljs-string,.hljs-regexp{color:#2d6a3e}.hljs-comment,.hljs-quote{color:#6e6b64;font-style:normal}.hljs-number,.hljs-literal{color:#8a5300}.hljs-title,.hljs-title.function_,.hljs-title.class_{color:#6a3fb5}.hljs-attr,.hljs-variable,.hljs-params{color:#1b1a18}@media (prefers-color-scheme:dark){body{background:#1f1e1d;color:#eeece7}pre{background:#262624}pre code{color:#eeece7}:not(pre)>code{background:rgb(238 236 231 / 7%);color:#eeece7}th,td{border-color:#3d3d3a}html:root .hljs-keyword,html:root .hljs-built_in,html:root .hljs-type{color:#eeece7}html:root .hljs-string{color:#8fd1a0}html:root .hljs-comment{color:#a09b91}html:root .hljs-number,html:root .hljs-literal{color:#e8b86a}html:root .hljs-title,html:root .hljs-title.function_,html:root .hljs-title.class_{color:#c4a8f0}html:root .hljs-attr,html:root .hljs-variable,html:root .hljs-params{color:#eeece7}}</style>
+</head>
+<body><main class="gf-preview-doc">
+<p>请参考以下技术方案为我的个人博客构建一个低成本、防恶意刷量的 Cloudflare R2 图床</p>
+<p>我希望你<strong>自主完成整个图床的部署与迁移工</strong><span class="g-keep-punct"><strong>作</strong>，</span>而不是仅仅提供教程、代码片段或操作建议。</p>
+<p>请尽可能使用本地 CLI、官方 API、浏览器自动化等能力完成实际操作。除登录验证、授权、付费确认和高风险变更之外，不要把可以自动完成的操作交给<span class="g-keep-punct">我。</span></p>
+<p>请先检查当前环境和已有配置，然后制定执行计划，逐步实施、验证，直至完成整个任<span class="g-keep-punct">务。</span></p>
+<h2 id="gf-一最终部署方案"><strong>一、最终部署方案</strong></h2>
+<p>技术<span class="g-keep-punct">栈：</span></p>
+<div class="table-wrap" role="region" aria-label="表格，可横向滚动" tabindex="0"><table>
+<thead>
+<tr>
+<th>组件</th>
+<th>方案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>博客</td>
+<td>GitHub Pages</td>
+</tr>
+<tr>
+<td>域名</td>
+<td><code>hedon.top</code>，继续在阿里云注册</td>
+</tr>
+<tr>
+<td>DNS</td>
+<td>Cloudflare</td>
+</tr>
+<tr>
+<td>图床</td>
+<td>Cloudflare R2 Standard</td>
+</tr>
+<tr>
+<td>图片域名</td>
+<td><code>img.hedon.top</code></td>
+</tr>
+<tr>
+<td>图片访问</td>
+<td>Workers Free + 缓存</td>
+</tr>
+<tr>
+<td>图片上传</td>
+<td>Typora → PicGo → R2</td>
+</tr>
+</tbody>
+</table></div>
+<p>下面按顺序配<span class="g-keep-punct">置。</span></p>
+<h2 id="gf-二配置-cloudflare-和-r2"><strong>二、配置 Cloudflare 和 R2</strong></h2>
+<ol>
+<li>
+<p><strong>将 hedon.top 接入 Cloudflare</strong></p>
+<p>在 <a href="https://dash.cloudflare.com/?utm_source=chatgpt.com" target="_blank" rel="noopener noreferrer" class="ext">Cloudflare 控制台</a> 添加 <code>hedon.top</code>，选择 Free 套<span class="g-keep-punct">餐。</span></p>
+<p>Cloudflare 会提供两个 Nameserver。在阿里云域名控制台，将原先的 DNS 服务器修改为 Cloudflare 提供的地<span class="g-keep-punct">址。</span></p>
+<p>修改前，务必确认 Cloudflare 已导入 GitHub Pages 对应的 A/CNAME 记录以及其他正在使用的 DNS 记录，避免博客中<span class="g-keep-punct">断。</span></p>
+<p>域名注册商仍然是阿里<span class="g-keep-punct">云。</span></p>
+</li>
+<li>
+<p><strong>创建 R2 Bucket</strong></p>
+<p>进入 Cloudflare → R2 Object Storage → Create Bucket。使用如下配<span class="g-keep-punct">置：</span></p>
+<div class="table-wrap" role="region" aria-label="表格，可横向滚动" tabindex="0"><table>
+<thead>
+<tr>
+<th>选项</th>
+<th>值</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bucket Name</td>
+<td><code>hedon-images</code></td>
+</tr>
+<tr>
+<td>Storage Class</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td>Location</td>
+<td>Automatic</td>
+</tr>
+<tr>
+<td>Public Development URL</td>
+<td>Disabled</td>
+</tr>
+<tr>
+<td>Public Custom Domain</td>
+<td>不配置</td>
+</tr>
+</tbody>
+</table></div>
+<p>注意：这里<strong>不要把</strong> <code>img.hedon.top</code> <strong>直接绑定到 R2 Bucke</strong><span class="g-keep-punct"><strong>t</strong>，</span>否则会绕过 Worker 的限额保护。R2 Bucket 默认是私有的，我们保持这个状态。</p>
+</li>
+</ol>
+<h2 id="gf-三创建-worker"><strong>三、创建 Worker</strong></h2>
+<p>在本地创建一个项<span class="g-keep-punct">目。</span></p>
+<pre class="code" data-language="SHELL"><code class="hljs language-shell">mkdir hedon-image-worker
+cd hedon-image-worker
+
+npm init -y
+npm install -D wrangler@latest
+
+npx wrangler login
+mkdir src
+</code></pre>
+<p>创建 <code>wrangler.jsonc</code>：</p>
+<pre class="code" data-language="JSON"><code class="hljs language-json"><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">"name"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"hedon-image"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"main"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"src/index.js"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"compatibility_date"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2026-11-16"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"workers_dev"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"routes"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+    <span class="hljs-punctuation">{</span>
+      <span class="hljs-attr">"pattern"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"img.hedon.top"</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">"custom_domain"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span>
+    <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"r2_buckets"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+    <span class="hljs-punctuation">{</span>
+      <span class="hljs-attr">"binding"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"IMAGES"</span><span class="hljs-punctuation">,</span>
+      <span class="hljs-attr">"bucket_name"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"hedon-images"</span>
+    <span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"cache"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">"enabled"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre>
+<p>这里有三个关键配<span class="g-keep-punct">置：</span></p>
+<ul>
+<li><code>r2_buckets</code>：让 Worker 无需暴露 S3 密钥，就能访问私有 Bucke<span class="g-keep-punct">t。</span></li>
+<li><code>custom_domain</code>：Cloudflare 自动为 Worker 配置 <code>img.hedon.top</code> 的 DNS 和证<span class="g-keep-punct">书。</span></li>
+<li><code>cache.enabled</code>：开启 Cloudflare Workers Cache，在执行 Worker 之前检查缓存，减少 R2 读取和首屏延<span class="g-keep-punct">迟。</span></li>
+</ul>
+<p>新版 Workers Cache 支持多级缓存和同一缓存键的并发请求合并，特别适合静态图片。需要 Wrangler 4.69.0 或更高版<span class="g-keep-punct">本。</span></p>
+<p>接下来创建 <code>src/index.js</code>：</p>
+<pre class="code" data-language="JS"><code class="hljs language-js"><span class="hljs-keyword">export</span> <span class="hljs-keyword">default</span> {
+  <span class="hljs-keyword">async</span> <span class="hljs-title function_">fetch</span>(<span class="hljs-params">request, env</span>) {
+    <span class="hljs-keyword">if</span> (![<span class="hljs-string">"GET"</span>, <span class="hljs-string">"HEAD"</span>].<span class="hljs-title function_">includes</span>(request.<span class="hljs-property">method</span>)) {
+      <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Response</span>(<span class="hljs-string">"Method Not Allowed"</span>, {
+        <span class="hljs-attr">status</span>: <span class="hljs-number">405</span>,
+        <span class="hljs-attr">headers</span>: { <span class="hljs-string">"Cache-Control"</span>: <span class="hljs-string">"no-store"</span> }
+      });
+    }
+
+    <span class="hljs-keyword">const</span> url = <span class="hljs-keyword">new</span> <span class="hljs-title function_">URL</span>(request.<span class="hljs-property">url</span>);
+
+    <span class="hljs-keyword">let</span> key;
+    <span class="hljs-keyword">try</span> {
+      key = <span class="hljs-built_in">decodeURIComponent</span>(url.<span class="hljs-property">pathname</span>.<span class="hljs-title function_">slice</span>(<span class="hljs-number">1</span>));
+    } <span class="hljs-keyword">catch</span> {
+      <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Response</span>(<span class="hljs-string">"Bad Request"</span>, { <span class="hljs-attr">status</span>: <span class="hljs-number">400</span> });
+    }
+
+    <span class="hljs-keyword">if</span> (!key || key.<span class="hljs-title function_">endsWith</span>(<span class="hljs-string">"/"</span>) || key.<span class="hljs-title function_">includes</span>(<span class="hljs-string">"\0"</span>)) {
+      <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Response</span>(<span class="hljs-string">"Not Found"</span>, {
+        <span class="hljs-attr">status</span>: <span class="hljs-number">404</span>,
+        <span class="hljs-attr">headers</span>: { <span class="hljs-string">"Cache-Control"</span>: <span class="hljs-string">"no-store"</span> }
+      });
+    }
+
+    <span class="hljs-comment">// 每次调用最多执行一次 R2 读取</span>
+    <span class="hljs-keyword">const</span> object = <span class="hljs-keyword">await</span> env.<span class="hljs-property">IMAGES</span>.<span class="hljs-title function_">get</span>(key);
+
+    <span class="hljs-keyword">if</span> (!object) {
+      <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Response</span>(<span class="hljs-string">"Not Found"</span>, {
+        <span class="hljs-attr">status</span>: <span class="hljs-number">404</span>,
+        <span class="hljs-attr">headers</span>: { <span class="hljs-string">"Cache-Control"</span>: <span class="hljs-string">"no-store"</span> }
+      });
+    }
+
+    <span class="hljs-keyword">const</span> headers = <span class="hljs-keyword">new</span> <span class="hljs-title class_">Headers</span>();
+    object.<span class="hljs-title function_">writeHttpMetadata</span>(headers);
+    headers.<span class="hljs-title function_">set</span>(<span class="hljs-string">"ETag"</span>, object.<span class="hljs-property">httpEtag</span>);
+    headers.<span class="hljs-title function_">set</span>(
+      <span class="hljs-string">"Cache-Control"</span>,
+      <span class="hljs-string">"public, max-age=86400, s-maxage=604800"</span>
+    );
+    headers.<span class="hljs-title function_">set</span>(<span class="hljs-string">"X-Content-Type-Options"</span>, <span class="hljs-string">"nosniff"</span>);
+
+    <span class="hljs-keyword">return</span> <span class="hljs-keyword">new</span> <span class="hljs-title class_">Response</span>(
+      request.<span class="hljs-property">method</span> === <span class="hljs-string">"HEAD"</span> ? <span class="hljs-literal">null</span> : object.<span class="hljs-property">body</span>,
+      { <span class="hljs-attr">status</span>: <span class="hljs-number">200</span>, headers }
+    );
+  }
+};
+</code></pre>
+<p>这段代码没有额外调用其他付费服务，也没有将图片完整加载到 Worker 内存，而是直接以流的形式返<span class="g-keep-punct">回。</span></p>
+<p>缓存策略<span class="g-keep-punct">是：</span></p>
+<ul>
+<li>浏览器缓存：1 <span class="g-keep-punct">天。</span></li>
+<li>Cloudflare 边缘缓存：7 <span class="g-keep-punct">天。</span></li>
+<li>每个未命中的图片请求：最多一次 <code>R2.get()</code>。</li>
+</ul>
+<p>对于长期不修改的博客图片，7 天是合理的缓存时间。如果你会直接覆盖同名图片，需考虑缓存失效问题，最好使用带版本或哈希的文件<span class="g-keep-punct">名。</span></p>
+<p>执<span class="g-keep-punct">行：</span></p>
+<pre class="code" data-language="SHELL"><code class="hljs language-shell">npx wrangler deploy
+</code></pre>
+<p>部署后，Cloudflare 会将 <code>img.hedon.top</code> 指向这个 Worker。你不需要手动再添加同名 CNAM<span class="g-keep-punct">E。</span></p>
+<h2 id="gf-四配置免费额度保护"><strong>四、配置免费额度保护</strong></h2>
+<p>进入 Cloudflare → Workers &#x26; Pages，确认使用的是 <strong>Workers Fre</strong><span class="g-keep-punct"><strong>e</strong>，</span>不要升级到 Paid。</p>
+<p>Workers Free 当前每天有 100,000 次请求额度，超过后会返回 1027 错误。若使用 Routes 而不是本方案的 Custom Domain，务必选择 Fail closed，不能选择 Fail ope<span class="g-keep-punct">n。</span></p>
+<p>理论上的公开读取次数上界（按 31 天计<span class="g-keep-punct">算）</span><strong>310 </strong><span class="g-keep-punct"><strong>万</strong>，</span>最多 R2 读取次数 <strong>1,000 </strong><span class="g-keep-punct"><strong>万</strong>。</span></p>
+<p>为了进一步避免攻击者使用随机查询参数制造大量缓存未命中，你还可以在 Cloudflare WAF 中添加针对 <code>img.hedon.top</code> 的规则，阻止带不必要查询参数的图片请<span class="g-keep-punct">求。</span></p>
+<h2 id="gf-五配置-picgo--typora"><strong>五、配置 PicGo + Typora</strong></h2>
+<p>进入 Cloudflare R2 → Manage API Tokens，创建一个只允许操作 <code>hedon-images</code> 的 Object Read &#x26; Write Toke<span class="g-keep-punct">n。</span></p>
+<p>在 PicGo 的 S3 插件中配<span class="g-keep-punct">置：</span></p>
+<div class="table-wrap" role="region" aria-label="表格，可横向滚动" tabindex="0"><table>
+<thead>
+<tr>
+<th>字段</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bucket</td>
+<td><code>hedon-images</code></td>
+</tr>
+<tr>
+<td>Region</td>
+<td><code>auto</code></td>
+</tr>
+<tr>
+<td>Endpoint</td>
+<td><code>https://&#x3C;ACCOUNT_ID>.r2.cloudflarestorage.com</code></td>
+</tr>
+<tr>
+<td>Access Key ID</td>
+<td>R2 提供的 Access Key ID</td>
+</tr>
+<tr>
+<td>Secret Access Key</td>
+<td>R2 提供的 Secret Access Key</td>
+</tr>
+<tr>
+<td>自定义图片域名</td>
+<td><code>https://img.hedon.top</code></td>
+</tr>
+<tr>
+<td>路径风格</td>
+<td>Path-style（插件支持<span class="g-keep-punct">时）</span></td>
+</tr>
+</tbody>
+</table></div>
+<p>注意 Secret Access Key 只保存在你自己的电脑上，不要写进博客仓库或 Worker 代<span class="g-keep-punct">码。</span></p>
+<p>Typora 保持原配<span class="g-keep-punct">置：</span><code>Upload Image → PicGo(app)</code>。</p>
+<p>完成后，先用 PicGo 上传一张测试图片，例如 <code>test.png</code>，然后访<span class="g-keep-punct">问：</span></p>
+<pre class="code"><code>https://img.hedon.top/test.png
+</code></pre>
+<p>实际路径以 PicGo 返回的对象 Key 为<span class="g-keep-punct">准。</span></p>
+<p>可以使用以下命令测<span class="g-keep-punct">试：</span></p>
+<pre class="code" data-language="SHELL"><code class="hljs language-shell">curl -I https://img.hedon.top/test.png
+</code></pre>
+<p>确认返回 <span class="g-keep-punct"><code>200</code>，</span>并检查 <span class="g-keep-punct"><code>Content-Type</code>、</span><span class="g-keep-punct"><code>Cache-Control</code>。</span>连续请求后，也可以观察响应中的 <code>CF-Cache-Status</code> 是否出现 <span class="g-keep-punct"><code>HIT</code>。</span></p>
+<h2 id="gf-六迁移之前的-oss-图片"><strong>六、迁移之前的 OSS 图片</strong></h2>
+<p>最后一步再迁移历史图<span class="g-keep-punct">片。</span></p>
+<p>我建议使用 rclone，分别配置阿里云 OSS 和 Cloudflare R2 两个 Remote，然后使用 <code>rclone copy</code> 将对象迁移过去，保持原有目录及文件名。Cloudflare 官方提供了 R2 的 rclone 配置说<span class="g-keep-punct">明。</span></p>
+<p>迁移过程遵循三个原则：先复制、再验证、最后批量修改 Markdown 的图片域名。不要立即删除 OSS 里的旧图，确认所有历史博文都正常显示后再关闭旧图<span class="g-keep-punct">床。</span></p>
+<h2 id="gf-七最终验收清单"><strong>七、最终验收清单</strong></h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" disabled> hedon.top 在切换 Cloudflare DNS 后仍能正常访问</li>
+<li class="task-list-item"><input type="checkbox" disabled> R2 使用 Standard，且没有公开访问入口</li>
+<li class="task-list-item"><input type="checkbox" disabled> Worker 使用 Free 套餐，并且唯一公开图片域名指向 Worker</li>
+<li class="task-list-item"><input type="checkbox" disabled> Worker 的 R2 Binding、缓存和图片 Content-Type 正确</li>
+<li class="task-list-item"><input type="checkbox" disabled> PicGo 上传图片成功，Typora 自动替换 Markdown 链接</li>
+<li class="task-list-item"><input type="checkbox" disabled> 已设置 R2 用量和账单告警</li>
+<li class="task-list-item"><input type="checkbox" disabled> 迁移旧图后抽查历史文章，并保留 OSS 备份</li>
+</ul>
+</main></body>
+</html>
